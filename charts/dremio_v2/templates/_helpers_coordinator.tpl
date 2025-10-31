@@ -19,7 +19,6 @@ Coordinator - Dremio Heap Memory allocation
 {{- sub $coordinatorMemory 2048}}
 {{- end -}}
 {{- end -}}
-
 {{/*
 Coordiantor - Dremio Direct Memory Allocation
 */}}
@@ -63,6 +62,20 @@ Coordinator - Dremio Start Parameters
 {{- end -}}
 
 {{/*
+Coordinator - Active Processor Count JVM Parameter
+This sets the -XX:ActiveProcessorCount flag to match the CPU resource request,
+ensuring the JVM reports the correct number of processors via Runtime.getRuntime().availableProcessors()
+*/}}
+{{- define "dremio.coordinator.activeProcessorCount" -}}
+{{- $coordinatorCpu := int $.Values.coordinator.cpu -}}
+{{- if ge $coordinatorCpu 1 -}}
+-XX:ActiveProcessorCount={{ $coordinatorCpu }}
+{{- else -}}
+-XX:ActiveProcessorCount=1
+{{- end -}}
+{{- end -}}
+
+{{/*
 Coordinator - Pod Extra Init Containers
 */}}
 {{- define "dremio.coordinator.extraInitContainers" -}}
@@ -91,15 +104,10 @@ Coordinator - Container Extra Environment Variables
 Coordinator - Log Path
 */}}
 {{- define "dremio.coordinator.log.path" -}}
-{{- $writeLogsToFile := include "dremio.booleanCoalesce" (list $.Values.coordinator.writeLogsToFile $.Values.writeLogsToFile nil) -}}
+{{- $writeLogsToFile := coalesce $.Values.coordinator.writeLogsToFile $.Values.writeLogsToFile -}}
 {{- if $writeLogsToFile -}}
-- name: DREMIO_LOG_TO_CONSOLE
-  value: "0"
 - name: DREMIO_LOG_DIR
   value: /opt/dremio/log
-{{- else -}}
-- name: DREMIO_LOG_TO_CONSOLE
-  value: "1"
 {{- end -}}
 {{- end -}}
 
@@ -107,7 +115,7 @@ Coordinator - Log Path
 Coordinator - Log Volume Mount
 */}}
 {{- define "dremio.coordinator.log.volumeMount" -}}
-{{- $writeLogsToFile := include "dremio.booleanCoalesce" (list $.Values.coordinator.writeLogsToFile $.Values.writeLogsToFile nil) -}}
+{{- $writeLogsToFile := coalesce $.Values.coordinator.writeLogsToFile $.Values.writeLogsToFile -}}
 {{- if $writeLogsToFile -}}
 - name: dremio-log-volume
   mountPath: /opt/dremio/log
@@ -119,7 +127,7 @@ Coordinator - Logs Volume Claim Template
 */}}
 {{- define "dremio.coordinator.log.volumeClaimTemplate" -}}
 {{- $coordinatorLogStorageClass := coalesce $.Values.coordinator.logStorageClass $.Values.logStorageClass -}}
-{{- $writeLogsToFile := include "dremio.booleanCoalesce" (list $.Values.coordinator.writeLogsToFile $.Values.writeLogsToFile nil) -}}
+{{- $writeLogsToFile := coalesce $.Values.coordinator.writeLogsToFile $.Values.writeLogsToFile -}}
 {{- if $writeLogsToFile -}}
 - metadata:
     name: dremio-log-volume
@@ -233,17 +241,5 @@ Coordinator - Pod Tolerations
 {{- if $coordinatorTolerations -}}
 tolerations:
   {{- toYaml $coordinatorTolerations | nindent 2 }}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Coordinator - Active Processor Count
-*/}}
-{{- define "dremio.coordinator.activeProcessorCount" -}}
-{{- $coordinatorCpu := floor $.Values.coordinator.cpu | int -}}
-{{- if gt 1 $coordinatorCpu -}}
-1
-{{- else -}}
-{{- $coordinatorCpu -}}
 {{- end -}}
 {{- end -}}

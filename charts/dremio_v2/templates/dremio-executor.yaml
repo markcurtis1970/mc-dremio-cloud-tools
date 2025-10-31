@@ -67,6 +67,7 @@ spec:
           value: >-
             {{- include "dremio.executor.extraStartParams" (list $ $engineName) | nindent 12 -}}
             {{- include "dremio.executor.gracefulShutdownParams" (list $ $engineName) | nindent 12 }}
+            {{- include "dremio.executor.activeProcessorCount" (list $ $engineName) | nindent 12 }}
             -Dzookeeper=zk-hs:2181
             -Dservices.coordinator.enabled=false
             -Dservices.coordinator.master.enabled=false
@@ -74,11 +75,12 @@ spec:
             -Dservices.executor.enabled=true
             -Dservices.conduit.port=45679
             -Dservices.node-tag={{ $engineName }}
-            -XX:ActiveProcessorCount={{ include "dremio.executor.activeProcessorCount" (list $ $engineName) }}
         - name: AWS_CREDENTIAL_PROFILES_FILE
           value: "/opt/dremio/aws/credentials"
         - name: AWS_SHARED_CREDENTIALS_FILE
           value: "/opt/dremio/aws/credentials"
+        - name: DREMIO_LOG_TO_CONSOLE
+          value: "true"
         {{- include "dremio.executor.log.path" (list $ $engineName) | nindent 8 }}
         {{- include "dremio.executor.extraEnvs" (list $ $engineName) | nindent 8 }}
         command: ["/opt/dremio/bin/dremio"]

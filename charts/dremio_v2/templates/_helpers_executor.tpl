@@ -123,6 +123,23 @@ Executor - Dremio Start Parameters
 {{- end -}}
 
 {{/*
+Executor - Active Processor Count JVM Parameter
+This sets the -XX:ActiveProcessorCount flag to match the CPU resource request,
+ensuring the JVM reports the correct number of processors via Runtime.getRuntime().availableProcessors()
+*/}}
+{{- define "dremio.executor.activeProcessorCount" -}}
+{{- $context := index . 0 -}}
+{{- $engineName := index . 1 -}}
+{{- $engineConfiguration := default (dict) (get (default (dict) $context.Values.executor.engineOverride) $engineName) -}}
+{{- $engineCpu := int (default ($context.Values.executor.cpu) $engineConfiguration.cpu) -}}
+{{- if ge $engineCpu 1 -}}
+-XX:ActiveProcessorCount={{ $engineCpu }}
+{{- else -}}
+-XX:ActiveProcessorCount=1
+{{- end -}}
+{{- end -}}
+
+{{/*
 Executor - Pod Extra Init Containers
 */}}
 {{- define "dremio.executor.extraInitContainers" -}}
@@ -186,15 +203,10 @@ Executor - Log Path
 {{- $context := index . 0 -}}
 {{- $engineName := index . 1 -}}
 {{- $engineConfiguration := default (dict) (get (default (dict) $context.Values.executor.engineOverride) $engineName) -}}
-{{- $writeLogsToFile := include "dremio.booleanCoalesce" (list $engineConfiguration.writeLogsToFile $context.Values.executor.writeLogsToFile $context.Values.writeLogsToFile nil) -}}
+{{- $writeLogsToFile := coalesce $engineConfiguration.writeLogsToFile $context.Values.executor.writeLogsToFile $context.Values.writeLogsToFile -}}
 {{- if $writeLogsToFile -}}
-- name: DREMIO_LOG_TO_CONSOLE
-  value: "0"
 - name: DREMIO_LOG_DIR
   value: /opt/dremio/log
-{{- else -}}
-- name: DREMIO_LOG_TO_CONSOLE
-  value: "1"
 {{- end -}}
 {{- end -}}
 
@@ -205,7 +217,7 @@ Executor - Log Volume Mount
 {{- $context := index . 0 -}}
 {{- $engineName := index . 1 -}}
 {{- $engineConfiguration := default (dict) (get (default (dict) $context.Values.executor.engineOverride) $engineName) -}}
-{{- $writeLogsToFile := include "dremio.booleanCoalesce" (list $engineConfiguration.writeLogsToFile $context.Values.executor.writeLogsToFile $context.Values.writeLogsToFile nil) -}}
+{{- $writeLogsToFile := coalesce $engineConfiguration.writeLogsToFile $context.Values.executor.writeLogsToFile $context.Values.writeLogsToFile -}}
 {{- if $writeLogsToFile -}}
 - name: dremio-log-volume
   mountPath: /opt/dremio/log
@@ -219,7 +231,7 @@ Executor - Logs Volume Claim Template
 {{- $context := index . 0 -}}
 {{- $engineName := index . 1 -}}
 {{- $engineConfiguration := default (dict) (get (default (dict) $context.Values.executor.engineOverride) $engineName) -}}
-{{- $writeLogsToFile := include "dremio.booleanCoalesce" (list $engineConfiguration.writeLogsToFile $context.Values.executor.writeLogsToFile $context.Values.writeLogsToFile nil) -}}
+{{- $writeLogsToFile := coalesce $engineConfiguration.writeLogsToFile $context.Values.executor.writeLogsToFile $context.Values.writeLogsToFile -}}
 {{- $volumeSize := coalesce $engineConfiguration.volumeSize $context.Values.executor.volumeSize $context.Values.volumeSize -}}
 {{- if $writeLogsToFile -}}
 - metadata:
@@ -477,19 +489,5 @@ Executor - Dremio JVM Graceful Shutdown Parameters
 -Dservices.web-admin.port={{ include "dremio.executor.metricsPortNumber" $ }}
 -Dservices.web-admin.host=0.0.0.0
 -Dservices.executor.node_lifecycle_service_enabled=true
-{{- end -}}
-{{- end -}}
-
-
-{{/*
-Executor - Active Processor Count
-*/}}
-{{- define "dremio.executor.activeProcessorCount" -}}
-{{- $executorCpu := include "dremio.executor.cpu" $ -}}
-{{- $executorCpu = floor $executorCpu | int -}}
-{{- if gt 1 $executorCpu -}}
-1
-{{- else -}}
-{{- $executorCpu -}}
 {{- end -}}
 {{- end -}}
