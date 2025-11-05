@@ -485,11 +485,17 @@ Executor - Dremio JVM Graceful Shutdown Parameters
 Executor - Active Processor Count
 */}}
 {{- define "dremio.executor.activeProcessorCount" -}}
-{{- $executorCpu := include "dremio.executor.cpu" $ -}}
+{{- $context := index . 0 -}}
+{{- $engineName := index . 1 -}}
+{{- $executorCpu := include "dremio.executor.cpu" (list $context $engineName) -}}
+{{- if $executorCpu -}}
 {{- $executorCpu = floor $executorCpu | int -}}
 {{- if gt 1 $executorCpu -}}
 1
 {{- else -}}
 {{- $executorCpu -}}
+{{- end -}}
+{{- else -}}
+1
 {{- end -}}
 {{- end -}}
